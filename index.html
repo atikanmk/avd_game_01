@@ -271,7 +271,7 @@ function hostUpdate(dt){
     const dx=nd.x-wm.x,dy=nd.y-wm.y,d=Math.sqrt(dx*dx+dy*dy)||1;
     wm.x+=dx/d*wm.spd*dt;wm.y+=dy/d*wm.spd*dt;wm.y=Math.max(30,Math.min(H-30,wm.y));
     wm.dir=dx>0?1:-1;wm.fT+=dt;if(wm.fT>.12){wm.fT=0;wm.frame=(wm.frame+1)%4;}
-    if(d<26&&nd.invincible<=0){nd.lives--;nd.invincible=2.5;wm.st=1.5;gs.floats.push({x:nd.x,y:nd.y-55,text:'💀 อัดตูด!!',life:1.8});sfxCaught();if(nd.lives<=0&&gs.phase==='playing'){gs.phase='lose';endGame('lose');}}
+    if(d<26&&nd.invincible<=0){nd.lives--;nd.invincible=2.5;wm.st=1.5;gs.floats.push({x:nd.x,y:nd.y-55,text:'💀 โดนเกเร!!',life:1.8});sfxCaught();if(nd.lives<=0&&gs.phase==='playing'){gs.phase='lose';endGame('lose');}}
   }
   for(let i=gs.bullets.length-1;i>=0;i--){
     const b=gs.bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
@@ -488,8 +488,8 @@ function drawExit(x,y){const g=ctx.createRadialGradient(x+30,y,8,x+30,y,90);g.ad
 
 function showResult(d){
   showScreen('result');const win=d.result==='win';
-  document.getElementById('r-title').textContent=win?'🎉 รอดแล้ว!':'💀 โดนอัดตูด!';
-  document.getElementById('r-desc').textContent=win?d.nerdName+' วิ่งรอดใน '+d.time+' วินาที!':d.nerdName+' โดนคนป่าอัดตูด... RIP 😱 ('+d.time+'s)';
+  document.getElementById('r-title').textContent=win?'🎉 รอดแล้ว!':'💀 โดนเกเร!';
+  document.getElementById('r-desc').textContent=win?d.nerdName+' วิ่งรอดใน '+d.time+' วินาที!':d.nerdName+' โดนคนป่าเกเร... RIP 😱 ('+d.time+'s)';
   document.getElementById('r-scores').innerHTML='<p style="font-size:13px;margin-bottom:6px">🏆 สรุปนายพราน:</p>'+(d.hunters||[]).map((h,i)=>'<div class="pl-item"><span>'+(['🥇','🥈','🥉'][i]||'▫️')+'</span><span style="flex:1">'+h.name+'</span><span>ยิงได้ '+h.kills+' คน</span></div>').join('');
 }
 
