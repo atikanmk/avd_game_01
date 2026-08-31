@@ -109,7 +109,7 @@ const STATE_HZ=20,INP_HZ=25;
 
 let peer=null,isHost=false,myId=null,myName='',roomCode='';
 let hostConn=null,clientConns={},lobbyPlayers=[],myRole=null;
-let gs=null,gameRunning=false,cameraX=0;
+let gs=null,gameRunning=false,cameraX=0,stage3Preview=false;
 let lastStateT=0,lastInpT=0,lastLoopT=0;
 let TREES=[],BUSHES=[];
 let stageObstacles=[];
@@ -139,6 +139,7 @@ function copyCode(){
 function genCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
 
 function resetNetwork(){
+  stage3Preview=false;
   gameRunning=false;
   gs=null;
   Object.keys(playerInputs).forEach(k=>delete playerInputs[k]);
@@ -282,6 +283,7 @@ function doJoin(){
 }
 
 function leaveAll(){
+  stage3Preview=false;
   gameRunning=false;
   gs=null;
 
@@ -504,6 +506,21 @@ function escapeHtml(s){
     .replaceAll("'","&#039;");
 }
 
+function hostPreviewStage3(){
+  if(!isHost)return;
+  stage3Preview=true; gameRunning=false; cameraX=0;
+  gs={phase:'preview',level:3,time:0,timeLimit:0,progress:0,cameraX:0,wildTimer:999999,wildInterval:999999,players:{},wildmen:[],bullets:[],floats:[],obstacles:[],rocket:{x:2050,y:H/2+26,align:1,climb:0,ready:false,launched:false,launchT:0}};
+  myRole=null; buildDecor(45); setupUI();
+  document.getElementById('role-tag').textContent='🔭 HOST — ดู Map ด่าน 3';
+  document.getElementById('role-tag').className='rt-hunter';
+  document.getElementById('shoot-btn').style.display='none';
+  document.getElementById('preview-back-btn').style.display='inline-block';
+  document.getElementById('prog-bar').style.width='0%';
+  document.getElementById('prog-lbl').textContent='🔭 โหมดดู Map — ไม่มีคนป่า / ไม่มีผู้เล่น';
+  cameraX=Math.max(0,Math.min(WORLD_W-W,gs.rocket.x-W*.45)); gs.cameraX=cameraX; renderGame();
+}
+function closeStage3Preview(){ stage3Preview=false; gs=null; gameRunning=false; document.getElementById('preview-back-btn').style.display='none'; showLobby(); }
+
 function hostStart(){
   if(!isHost || !peer || peer.destroyed)return;
 
@@ -645,7 +662,7 @@ function startHostGame(){
 }
 
 function hostLoop(ts){
-  if(!gameRunning)return;
+  if(!gameRunning || stage3Preview)return;
 
   const dt=Math.min((ts-(lastLoopT||ts))/1000,.05);
   lastLoopT=ts;
@@ -1144,7 +1161,7 @@ function startClientGame(){
 }
 
 function clientLoop(ts){
-  if(!gameRunning)return;
+  if(!gameRunning || stage3Preview)return;
 
   if(ts-lastInpT>1000/INP_HZ){
     lastInpT=ts;
@@ -1534,7 +1551,7 @@ function renderGame(){
 
   const ex=EXIT_X-cam;
 
-  if(ex>-100&&ex<W+100)
+  if(!stage3Preview && ex>-100&&ex<W+100)
     drawExit(ex,H/2);
 
   (gs.obstacles||[]).forEach(o=>
@@ -1544,13 +1561,13 @@ function renderGame(){
   if(gs.rocket)
     drawRocket(gs.rocket,gs.rocket.x-cam);
 
-  gs.wildmen.forEach(wm=>
+  if(!stage3Preview) gs.wildmen.forEach(wm=>
     gs.level>=2
       ?drawMuscleMan(wm,wm.x-cam,wm.y)
       :drawWildman(wm,wm.x-cam,wm.y)
   );
 
-  Object.values(gs.players).forEach(p=>{
+  if(!stage3Preview) Object.values(gs.players).forEach(p=>{
     const sx=p.x-cam;
 
     if(p.role==='nerd')
@@ -1582,7 +1599,7 @@ function renderGame(){
     ctx.restore();
   });
 
-  gs.bullets.forEach(b=>{
+  if(!stage3Preview) gs.bullets.forEach(b=>{
     const sx=b.x-cam;
 
     ctx.beginPath();
@@ -1616,7 +1633,7 @@ function renderGame(){
     ctx.fill();
   });
 
-  if(myRole==='hunter'||myRole==='nerd'){
+  if(!stage3Preview && (myRole==='hunter'||myRole==='nerd')){
     const ax=aimW.x-cam;
     const ay=aimW.y;
 
@@ -1783,72 +1800,36 @@ function drawRocketBase(cam){
 }
 
 function drawRocket(r,x){
-  ctx.save();
-
-  ctx.translate(x,r.y);
-
-  if(r.launched)
-    ctx.translate(0,-r.launchT*180);
-
-  ctx.rotate((1-r.align)*Math.PI/4);
-  ctx.translate(0,-112);
-
-  ctx.fillStyle='#aab9c5';
-
-  ctx.beginPath();
-  ctx.roundRect(-20,-130,40,190,18);
-  ctx.fill();
-
-  ctx.fillStyle='#e33b35';
-
-  ctx.beginPath();
-  ctx.moveTo(-20,-112);
-  ctx.lineTo(0,-156);
-  ctx.lineTo(20,-112);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle='#334a62';
-  ctx.fillRect(-13,-65,26,52);
-
-  ctx.fillStyle='#233244';
-
-  ctx.beginPath();
-  ctx.moveTo(-20,55);
-  ctx.lineTo(-45,78);
-  ctx.lineTo(-20,70);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(20,55);
-  ctx.lineTo(45,78);
-  ctx.lineTo(20,70);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle='#17212a';
-  ctx.font='bold 9px sans-serif';
-  ctx.textAlign='center';
-  ctx.fillText('# Neo Armstrong',0,-42);
-
-  ctx.restore();
-
-  if(r.align>=1&&!r.launched){
-    ctx.fillStyle='#8b2020';
-    ctx.fillRect(x+28,r.y-244,30,18);
-
-    ctx.fillStyle='#ff2525';
-    ctx.beginPath();
-    ctx.arc(x+43,r.y-235,7,0,Math.PI*2);
-    ctx.fill();
-
-    ctx.fillStyle='#fff';
-    ctx.font='10px sans-serif';
-    ctx.textAlign='center';
-    ctx.fillText('ปล่อย',x+43,r.y-252);
+  ctx.save(); ctx.translate(x,r.y);
+  if(r.launched)ctx.translate(0,-r.launchT*180);
+  ctx.rotate((1-r.align)*Math.PI/4); ctx.translate(0,-105);
+  // Two large spherical modules at the base, roughly human-sized.
+  for(const sx of [-92,92]){
+    ctx.fillStyle='#566b7a'; ctx.beginPath(); ctx.arc(sx,92,31,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#263642'; ctx.lineWidth=4; ctx.stroke();
+    ctx.fillStyle='#8094a2'; ctx.beginPath(); ctx.arc(sx-9,82,10,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#263642'; ctx.beginPath(); ctx.arc(sx+7,100,4,0,Math.PI*2); ctx.fill();
   }
-
+  // Large rounded rocket: approximately 3x the old body scale.
+  ctx.fillStyle='#aab9c5'; ctx.beginPath(); ctx.roundRect(-48,-190,96,280,40); ctx.fill();
+  ctx.strokeStyle='#3b4b56'; ctx.lineWidth=5; ctx.stroke();
+  ctx.fillStyle='#d8e1e7'; ctx.beginPath(); ctx.arc(0,-190,48,Math.PI,0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#e33b35'; ctx.beginPath(); ctx.roundRect(-48,-158,96,32,10); ctx.fill();
+  ctx.fillStyle='#334a62'; ctx.beginPath(); ctx.roundRect(-30,-92,60,78,18); ctx.fill();
+  ctx.strokeStyle='#1c2935'; ctx.lineWidth=4; ctx.stroke();
+  ctx.fillStyle='rgba(120,200,255,.35)'; ctx.beginPath(); ctx.arc(-9,-62,13,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#233244';
+  ctx.beginPath(); ctx.moveTo(-48,82); ctx.lineTo(-92,112); ctx.lineTo(-48,104); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(48,82); ctx.lineTo(92,112); ctx.lineTo(48,104); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#384b59'; ctx.beginPath(); ctx.roundRect(-34,78,68,28,12); ctx.fill();
+  ctx.fillStyle='#17212a'; ctx.font='bold 13px sans-serif'; ctx.textAlign='center'; ctx.fillText('# Neo Armstrong',0,-112);
+  ctx.fillStyle='#7f919d'; ctx.fillRect(-40,20,80,6); ctx.fillRect(-40,34,80,6);
+  ctx.restore();
+  if(r.align>=1&&!r.launched){
+    ctx.fillStyle='#8b2020'; ctx.fillRect(x+108,r.y-255,42,24);
+    ctx.fillStyle='#ff2525'; ctx.beginPath(); ctx.arc(x+129,r.y-243,10,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='11px sans-serif'; ctx.textAlign='center'; ctx.fillText('ปล่อย',x+129,r.y-262);
+  }
   ctx.textAlign='left';
 }
 
